@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>⚔️ 全面战争 · 创造+橡皮擦 (修复进攻按钮)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #1e3c2c 0%, #2b5a3a 100%);
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+        .war-simulator {
+            max-width: 1200px;
+            width: 100%;
+            background: rgba(30, 40, 35, 0.7);
+            backdrop-filter: blur(4px);
+            border-radius: 2.5rem 2.5rem 2rem 2rem;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,215,140,0.2);
+            padding: 1.5rem 1.5rem 2rem;
+            border: 1px solid #b99b6b;
+        }
+        /* 战场画布 */
+        .battlefield {
+            background: #4d6b53;
+            background-image: 
+                linear-gradient(rgba(120, 90, 40, 0.2) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(120, 90, 40, 0.2) 1px, transparent 1px);
+            background-size: 40px 40px;
+            border-radius: 2rem;
+            border: 4px solid #7b5f3a;
+            box-shadow: inset 0 0 30px #2e4d37, 0 10px 10px rgba(0,0,0,0.5);
+            aspect-ratio: 16 / 9;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+            cursor: crosshair;
+            margin-bottom: 1.2rem;
+        }
+        canvas#battleCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+        }
+        .canvas-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 5;
+        }
+        /* 控制台 */
+        .command-panel {
+            background: #2d3e2d;
+            border-radius: 1.8rem;
+            padding: 1.5rem 1.2rem;
+            border: 1px solid #c4a064;
+            box-shadow: inset 0 2px 8px #6f8f6f, 0 8px 0 #3b542b;
+        }
+        .faction-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .army-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            background: #203020;
+            padding: 0.7rem 1.2rem;
+            border-radius: 3rem;
+            border: 1px solid #a58b54;
+            box-shadow: inset 0 2px 5px #3f5a3f;
+        }
+        .unit-btn {
+            background: #5f4a2e;
+            border: none;
+            border-radius: 3rem;
+            padding: 0.5rem 1.2rem;
+            font-weight: bold;
+            color: #faeac6;
+            text-shadow: 2px 2px 0 #2a3a1f;
+            box-shadow: 0 5px 0 #2b3b1f, 0 8px 8px rgba(0,0,0,0.4);
+            cursor: pointer;
+            transition: 0.07s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 1rem;
+            border: 1px solid #ebc27a;
+        }
+        .unit-btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 3px 0 #2b3b1f, 0 5px 8px black;
+        }
+        .unit-btn.selected {
+            background: #b8863d;
+            box-shadow: 0 0 0 3px #ffd78c, 0 5px 0 #5e3e1f;
+            color: white;
+        }
+        .badge {
+            background: #2d1e0e;
+            border-radius: 20px;
+            padding: 2px 12px;
+            color: #ffc491;
+            font-weight: bold;
+            font-size: 0.9rem;
+            border: 1px solid #c99f62;
+        }
+        .balance-panel {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .gold-display {
+            background: #1f2a1f;
+            padding: 0.4rem 2rem;
+            border-radius: 3rem;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #ffd966;
+            text-shadow: 0 3px 0 #7c5e34;
+            letter-spacing: 2px;
+            border: 2px solid #f3c26b;
+            min-width: 160px;
+            text-align: center;
+        }
+        .btn-control {
+            background: #4d3e2b;
+            border: none;
+            color: #f0dbb4;
+            font-weight: bold;
+            padding: 0.7rem 1.8rem;
+            border-radius: 2rem;
+            font-size: 1.2rem;
+            box-shadow: 0 5px 0 #2a382a, 0 6px 12px black;
+            cursor: pointer;
+            transition: 0.06s;
+            border: 1px solid #ba9f70;
+        }
+        .btn-control:active {
+            transform: translateY(5px);
+            box-shadow: 0 2px 0 #2a382a;
+        }
+        .btn-control.reset {
+            background: #5f3a2b;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 0.8rem;
+            color: #efe2c6;
+            font-weight: 600;
+            padding: 0 0.5rem;
+            text-shadow: 1px 1px 0 #152015;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .creative-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            background: #2d462d;
+            padding: 0.4rem 1.2rem;
+            border-radius: 3rem;
+            border: 1px solid #c4a878;
+        }
+        .creative-toggle label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            color: #f3ddb2;
+        }
+        .creative-toggle input {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: #f5c542;
+            transform: scale(1.1);
+        }
+        .infinity-symbol {
+            font-size: 1.5rem;
+            line-height: 1;
+            color: #ffd966;
+        }
+        .gold-infinity {
+            background: #2b4f2b;
+            border-color: #ffd966;
+            color: #fff3b8;
+            text-shadow: 0 3px 0 #5e4a28;
+        }
+        /* 橡皮擦工具样式 */
+        .tool-section {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: #2b412b;
+            padding: 0.3rem 1.5rem;
+            border-radius: 3rem;
+            border: 1px solid #cbae7a;
+        }
+        .eraser-btn {
+            background: #4e3a2a;
+            border: none;
+            border-radius: 2rem;
+            padding: 0.4rem 1.5rem;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #ffeac2;
+            text-shadow: 1px 1px 0 #282828;
+            box-shadow: 0 4px 0 #2c3a2c;
+            cursor: pointer;
+            transition: 0.05s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #deb887;
+        }
+        .eraser-btn.active {
+            background: #8b5a2b;
+            box-shadow: 0 0 0 3px #ffd98c, 0 4px 0 #513e1f;
+            color: white;
+        }
+        .eraser-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #2c3a2c;
+        }
+        .eraser-hint {
+            color: #d4c3a5;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+<div class="war-simulator">
+    <!-- 战场区域 -->
+    <div class="battlefield" id="battlefield">
+        <canvas id="battleCanvas" width="1280" height="720"></canvas>
+        <div class="canvas-overlay" id="canvasOverlay"></div>
+    </div>
+
+    <!-- 命令面板 -->
+    <div class="command-panel">
+        <div class="faction-row">
+            <div class="army-group">
+                <span class="badge">⚔️ 左军 (红)</span>
+                <button class="unit-btn" data-team="left" data-type="spear" data-cost="30">🗡️ 矛兵 · 30</button>
+                <button class="unit-btn" data-team="left" data-type="archer" data-cost="45">🏹 弓手 · 45</button>
+                <button class="unit-btn" data-team="left" data-type="knight" data-cost="80">🐎 骑士 · 80</button>
+            </div>
+            <div class="army-group">
+                <span class="badge">🛡️ 右军 (蓝)</span>
+                <button class="unit-btn" data-team="right" data-type="spear" data-cost="30">🗡️ 矛兵 · 30</button>
+                <button class="unit-btn" data-team="right" data-type="archer" data-cost="45">🏹 弓手 · 45</button>
+                <button class="unit-btn" data-team="right" data-type="knight" data-cost="80">🐎 骑士 · 80</button>
+            </div>
+            <div class="balance-panel">
+                <div class="gold-display" id="goldDisplay">💰 300</div>
+                <button class="btn-control" id="startWaveBtn">⚡ 发起进攻</button>
+                <button class="btn-control reset" id="resetBtn">🔄 重整旗鼓</button>
+            </div>
+        </div>
+        <div class="stats">
+            <span id="leftCount">左军人数: 0</span>
+            <span id="rightCount">右军人数: 0</span>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <!-- 橡皮擦工具 -->
+                <div class="tool-section">
+                    <button class="eraser-btn" id="eraserBtn">🧽 橡皮擦</button>
+                    <span class="eraser-hint" id="eraserHint">单击/拖动擦除</span>
+                </div>
+                <div class="creative-toggle">
+                    <label>
+                        <input type="checkbox" id="creativeModeCheckbox"> ✨ 创造模式
+                    </label>
+                    <span class="infinity-symbol" id="infinityIcon">∞</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- 核心数据 ----------
+        const canvas = document.getElementById('battleCanvas');
+        const ctx = canvas.getContext('2d');
+        const overlay = document.getElementById('canvasOverlay');
+        const goldSpan = document.getElementById('goldDisplay');
+        const leftCountSpan = document.getElementById('leftCount');
+        const rightCountSpan = document.getElementById('rightCount');
+        const startBtn = document.getElementById('startWaveBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const creativeCheck = document.getElementById('creativeModeCheckbox');
+        const infinityIcon = document.getElementById('infinityIcon');
+        const eraserBtn = document.getElementById('eraserBtn');
+        const eraserHint = document.getElementById('eraserHint');
+
+        // 单位类型库
+        const unitTypes = {
+            spear: { hp: 60, dmg: 18, range: 22, speed: 1.8, color: '#9e7e5e', dark: '#5f4a32', cost:30, name:'矛兵' },
+            archer: { hp: 40, dmg: 25, range: 130, speed: 1.2, color: '#6a8e6a', dark: '#2f5830', cost:45, name:'弓手' },
+            knight: { hp: 110, dmg: 38, range: 28, speed: 2.6, color: '#6b4f6b', dark: '#392a39', cost:80, name:'骑士' }
+        };
+
+        // 全局状态
+        let units = [];
+        let gold = 300;
+        let selectedUnit = { team: 'left', type: 'spear' };
+        let battleActive = false;
+        let animationFrame = null;
+        const battleInterval = 20;
+
+        // 创造模式标志
+        let creativeMode = false;
+        // 橡皮擦模式标志
+        let eraserActive = false;
+
+        // 部署区边界
+        const leftSpawnZone = { xMin: 80, xMax: 350, yMin: 120, yMax: 600 };
+        const rightSpawnZone = { xMin: 900, xMax: 1180, yMin: 120, yMax: 600 };
+
+        // ---------- 辅助函数 ----------
+        function randomPos(zone) {
+            return {
+                x: zone.xMin + Math.random() * (zone.xMax - zone.xMin),
+                y: zone.yMin + Math.random() * (zone.yMax - zone.yMin)
+            };
+        }
+
+        function createUnit(team, type, pos) {
+            const template = unitTypes[type];
+            return {
+                id: Math.random() + Date.now() + Math.random(),
+                team: team,
+                type: type,
+                hp: template.hp,
+                maxHp: template.hp,
+                dmg: template.dmg,
+                range: template.range,
+                speed: template.speed,
+                x: pos.x,
+                y: pos.y,
+                attackCooldown: 0,
+                color: template.color,
+                darkColor: template.dark,
+                name: template.name,
+            };
+        }
+
+        // 初始化演示单位
+        function initDemoUnits() {
+            units = [];
+            for (let i=0; i<3; i++) {
+                units.push(createUnit('left', 'spear', randomPos(leftSpawnZone)));
+            }
+            units.push(createUnit('left', 'archer', randomPos(leftSpawnZone)));
+            for (let i=0; i<2; i++) {
+                units.push(createUnit('right', 'spear', randomPos(rightSpawnZone)));
+            }
+            units.push(createUnit('right', 'knight', randomPos(rightSpawnZone)));
+            gold = 300;
+            updateGoldUI();
+        }
+
+        // 移除死亡单位
+        function removeDead() {
+            units = units.filter(u => u.hp > 0);
+        }
+
+        function distance(u1, u2) {
+            const dx = u1.x - u2.x;
+            const dy = u1.y - u2.y;
+            return Math.sqrt(dx*dx + dy*dy);
+        }
+
+        function findNearestEnemy(unit) {
+            let nearest = null;
+            let minDist = Infinity;
+            for (let other of units) {
+                if (other.team !== unit.team && other.hp > 0) {
+                    const d = distance(unit, other);
+                    if (d < minDist) {
+                        minDist = d;
+                        nearest = other;
+                    }
+                }
+            }
+            return nearest;
+        }
+
+        function clampUnitPos(u) {
+            u.x = Math.min(1250, Math.max(30, u.x));
+            u.y = Math.min(690, Math.max(30, u.y));
+        }
+
+        // ---------- 战斗逻辑 ----------
+        function battleUpdate() {
+            if (!battleActive) return;
+
+            for (let u of units) {
+                if (u.attackCooldown > 0) u.attackCooldown -= 1;
+            }
+
+            for (let u of units) {
+                if (u.hp <= 0) continue;
+                let enemy = findNearestEnemy(u);
+                if (!enemy) continue;
+
+                const dist = distance(u, enemy);
+
+                if (dist <= u.range) {
+                    if (u.attackCooldown <= 0) {
+                        enemy.hp -= u.dmg;
+                        u.attackCooldown = 20;
+                    }
+                    if (u.type !== 'archer' && dist < u.range * 0.6) {
+                        if (Math.random() < 0.1) {
+                            u.x += (u.x - enemy.x) * 0.03;
+                            u.y += (u.y - enemy.y) * 0.03;
+                            clampUnitPos(u);
+                        }
+                    }
+                } else {
+                    const dx = enemy.x - u.x;
+                    const dy = enemy.y - u.y;
+                    const len = Math.sqrt(dx*dx + dy*dy);
+                    if (len > 0.01) {
+                        u.x += (dx / len) * u.speed;
+                        u.y += (dy / len) * u.speed;
+                        clampUnitPos(u);
+                    }
+                }
+            }
+
+            removeDead();
+
+            const leftAlive = units.some(u => u.team === 'left' && u.hp > 0);
+            const rightAlive = units.some(u => u.team === 'right' && u.hp > 0);
+            if (!leftAlive || !rightAlive) {
+                battleActive = false;
+                if (animationFrame) {
+                    clearTimeout(animationFrame);
+                    animationFrame = null;
+                }
+                if (!creativeMode) {
+                    if (!leftAlive && rightAlive) gold += 50;
+                    else if (leftAlive && !rightAlive) gold += 50;
+                }
+                updateGoldUI();
+            }
+
+            drawBattle();
+            if (battleActive) {
+                animationFrame = setTimeout(() => battleUpdate(), battleInterval);
+            }
+        }
+
+        // ---------- 绘制 ----------
+        function drawBattle() {
+            ctx.clearRect(0, 0, 1280, 720);
+            ctx.fillStyle = '#557a55';
+            ctx.fillRect(0,0,1280,720);
+            // 网格
+            ctx.strokeStyle = '#6f9369';
+            ctx.lineWidth = 1;
+            for (let i=0; i<1280; i+=40) {
+                ctx.beginPath();
+                ctx.strokeStyle = '#608055';
+                ctx.globalAlpha = 0.25;
+                ctx.moveTo(i,0); ctx.lineTo(i,720);
+                ctx.stroke();
+            }
+            for (let i=0; i<720; i+=40) {
+                ctx.beginPath();
+                ctx.moveTo(0,i); ctx.lineTo(720,i);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            ctx.font = 'bold 26px "Segoe UI", "Palatino"';
+            ctx.fillStyle = '#b02a2a';
+            ctx.fillText('⚔️', 80, 100);
+            ctx.fillStyle = '#2a6fb0';
+            ctx.fillText('⚔️', 1120, 100);
+
+            for (let u of units) {
+                if (u.hp <= 0) continue;
+                ctx.shadowColor = 'black';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(u.x, u.y, 16, 0, 2*Math.PI);
+                ctx.fillStyle = u.team === 'left' ? '#c94f4f' : '#4f7ec9';
+                ctx.fill();
+                ctx.strokeStyle = '#fdebb3';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.shadowBlur = 4;
+                ctx.font = 'bold 16px "Segoe UI"';
+                ctx.fillStyle = 'white';
+                ctx.shadowColor = '#000';
+                let symbol = u.type==='spear'?'🗡️':(u.type==='archer'?'🏹':'🐎');
+                ctx.fillText(symbol, u.x-11, u.y-12);
+                // 血条
+                const hpPercent = u.hp / u.maxHp;
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#222';
+                ctx.fillRect(u.x-18, u.y-26, 36, 6);
+                ctx.fillStyle = u.team === 'left' ? '#ff7b7b' : '#7ba5ff';
+                ctx.fillRect(u.x-18, u.y-26, 36 * hpPercent, 6);
+            }
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+
+            leftCountSpan.innerText = `左军人数: ${units.filter(u=>u.team==='left'&&u.hp>0).length}`;
+            rightCountSpan.innerText = `右军人数: ${units.filter(u=>u.team==='right'&&u.hp>0).length}`;
+        }
+
+        // 金币UI更新
+        function updateGoldUI() {
+            if (creativeMode) {
+                goldSpan.innerHTML = '💰 ∞';
+                goldSpan.classList.add('gold-infinity');
+            } else {
+                goldSpan.innerHTML = `💰 ${gold}`;
+                goldSpan.classList.remove('gold-infinity');
+            }
+        }
+
+        // ---------- 放置单位 (受橡皮擦影响) ----------
+        function tryPlaceUnit(clickX, clickY) {
+            // 🧽 如果橡皮擦激活，执行擦除逻辑
+            if (eraserActive) {
+                eraseAt(clickX, clickY);
+                return;
+            }
+
+            // 正常放置单位
+            if (battleActive) {
+                alert('⚔️ 战斗中无法部署新单位，请等待结束或重整');
+                return;
+            }
+            const typeDef = unitTypes[selectedUnit.type];
+            if (!typeDef) return;
+
+            if (!creativeMode && gold < typeDef.cost) {
+                alert('💰 资金不足，开启创造模式获得无限金币');
+                return;
+            }
+
+            const team = selectedUnit.team;
+            let zone = team === 'left' ? leftSpawnZone : rightSpawnZone;
+            if (clickX < zone.xMin || clickX > zone.xMax || clickY < zone.yMin || clickY > zone.yMax) {
+                alert(`请将${team==='left'?'左军(红色)':'右军(蓝色)'}单位放置在其部署区内`);
+                return;
+            }
+
+            if (!creativeMode) {
+                gold -= typeDef.cost;
+            }
+            updateGoldUI();
+
+            const newUnit = createUnit(team, selectedUnit.type, { x: clickX, y: clickY });
+            units.push(newUnit);
+            drawBattle();
+        }
+
+        // ---------- 橡皮擦：擦除点击附近的单位 ----------
+        function eraseAt(x, y, radius = 30) {
+            let erasedAny = false;
+            units = units.filter(u => {
+                const dist = Math.hypot(u.x - x, u.y - y);
+                if (dist <= radius) {
+                    erasedAny = true;
+                    return false; // 移除
+                }
+                return true;
+            });
+            if (erasedAny) {
+                drawBattle(); // 立即重绘
+                // 如果战斗进行中，不影响战斗循环，但单位减少可能会结束战斗
+                if (battleActive) {
+                    // 检查是否一方全灭，自动停止战斗
+                    const leftAlive = units.some(u => u.team === 'left' && u.hp > 0);
+                    const rightAlive = units.some(u => u.team === 'right' && u.hp > 0);
+                    if (!leftAlive || !rightAlive) {
+                        battleActive = false;
+                        if (animationFrame) {
+                            clearTimeout(animationFrame);
+                            animationFrame = null;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- 拖动擦除 (收集点) ----------
+        let isDragging = false;
+
+        function handleMouseMove(e) {
+            if (!eraserActive || !isDragging) return;
+            e.preventDefault();
+
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            const canvasX = (e.clientX - rect.left) * scaleX;
+            const canvasY = (e.clientY - rect.top) * scaleY;
+
+            eraseAt(canvasX, canvasY, 30);
+        }
+
+        // 鼠标按下
+        overlay.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const canvasX = (e.clientX - rect.left) * scaleX;
+            const canvasY = (e.clientY - rect.top) * scaleY;
+
+            if (eraserActive) {
+                isDragging = true;
+                eraseAt(canvasX, canvasY, 30);
+                e.preventDefault();
+            }
+        });
+
+        // 鼠标移动
+        overlay.addEventListener('mousemove', (e) => {
+            if (!eraserActive || !isDragging) return;
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const canvasX = (e.clientX - rect.left) * scaleX;
+            const canvasY = (e.clientY - rect.top) * scaleY;
+            eraseAt(canvasX, canvasY, 30);
+        });
+
+        // 鼠标松开 (全局)
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        // 原始的单击事件（用于放置 / 橡皮擦单击擦除）
+        overlay.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const canvasX = (e.clientX - rect.left) * scaleX;
+            const canvasY = (e.clientY - rect.top) * scaleY;
+
+            if (eraserActive) {
+                eraseAt(canvasX, canvasY, 30);
+            } else {
+                tryPlaceUnit(canvasX, canvasY);
+            }
+        });
+
+        // 防止拖拽时选中或产生默认效果
+        overlay.addEventListener('dragstart', (e) => e.preventDefault());
+
+        // ---------- UI 按钮事件 ----------
+        document.querySelectorAll('.unit-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                // 如果橡皮擦开着，自动关闭橡皮擦（方便切换）
+                if (eraserActive) {
+                    eraserActive = false;
+                    eraserBtn.classList.remove('active');
+                    eraserHint.innerText = '单击/拖动擦除';
+                }
+                document.querySelectorAll('.unit-btn').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedUnit = {
+                    team: btn.dataset.team,
+                    type: btn.dataset.type
+                };
+            });
+        });
+
+        // 橡皮擦按钮
+        eraserBtn.addEventListener('click', () => {
+            eraserActive = !eraserActive;
+            if (eraserActive) {
+                eraserBtn.classList.add('active');
+                eraserHint.innerText = '🧽 擦除模式开启';
+                // 取消所有单位的高亮选择
+                document.querySelectorAll('.unit-btn').forEach(b => b.classList.remove('selected'));
+            } else {
+                eraserBtn.classList.remove('active');
+                eraserHint.innerText = '单击/拖动擦除';
+                // 恢复默认选中左矛兵
+                document.querySelector('.unit-btn[data-team="left"][data-type="spear"]').classList.add('selected');
+                selectedUnit = { team: 'left', type: 'spear' };
+            }
+        });
+
+        // 创造模式切换
+        creativeCheck.addEventListener('change', (e) => {
+            creativeMode = creativeCheck.checked;
+            updateGoldUI();
+        });
+
+        // ***** 修复：正确绑定发起进攻按钮 *****
+        startBtn.addEventListener('click', function() {
+            // 如果已经在战斗中，不重复启动
+            if (battleActive) {
+                return;
+            }
+            
+            const leftExists = units.some(u => u.team === 'left' && u.hp > 0);
+            const rightExists = units.some(u => u.team === 'right' && u.hp > 0);
+            
+            if (!leftExists || !rightExists) {
+                alert('双方都需要至少一个存活单位才能开战');
+                return;
+            }
+            
+            battleActive = true;
+            battleUpdate(); // 启动战斗循环
+        });
+
+        // 重置按钮
+        resetBtn.addEventListener('click', () => {
+            battleActive = false;
+            if (animationFrame) {
+                clearTimeout(animationFrame);
+                animationFrame = null;
+            }
+            initDemoUnits();
+            drawBattle();
+        });
+
+        // 默认高亮左矛兵
+        document.querySelector('.unit-btn[data-team="left"][data-type="spear"]').classList.add('selected');
+
+        // 初始化
+        initDemoUnits();
+        drawBattle();
+        updateGoldUI();
+    })();
+</script>
+</body>
+</html>
